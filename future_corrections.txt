@@ -1,0 +1,254 @@
+6. LOW STOCK ALERT
+
+Add this anywhere (dashboard later):
+
+<?php
+$low = $pdo->query("SELECT * FROM products WHERE stock_qty < 5")->fetchAll();
+
+foreach($low as $l){
+    echo "<div style='color:red'>Low Stock: ".$l['name']."</div>";
+}
+?>
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+Update place_order.php
+
+👉 Replace your loop with this:
+
+// CHECK STOCK FIRST
+foreach($_SESSION['cart'] as $id => $qty){
+
+    $stmt = $pdo->prepare("SELECT name, stock_qty FROM products WHERE id=?");
+    $stmt->execute([$id]);
+    $product = $stmt->fetch();
+
+    if($product['stock_qty'] < $qty){
+        die("Error: Not enough stock for ".$product['name']);
+    }
+}
+
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+🎯 FRONTEND (POS WARNING)
+
+Inside your POS cart display:
+
+if($prod['stock_qty'] < $qty){
+    echo "<div style='color:red'>Not enough stock!</div>";
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+⚡ ADD jQuery (IMPORTANT)
+
+Inside your POS page, before </body>:
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+⚡ AJAX SCRIPT
+<script>
+function loadCart(){
+    $.post("cart_action.php", {action:'load'}, function(data){
+        $("#cart-area").html(data);
+    });
+}
+
+// ADD
+$(".add-to-cart").click(function(){
+    let id = $(this).data("id");
+
+    $.post("cart_action.php", {action:'add', id:id}, function(data){
+        $("#cart-area").html(data);
+    });
+});
+
+// REMOVE
+function removeItem(id){
+    $.post("cart_action.php", {action:'remove', id:id}, function(data){
+        $("#cart-area").html(data);
+    });
+}
+
+// PLACE ORDER
+$("#placeOrder").click(function(){
+
+    let type = $("#order_type").val();
+
+    $.post("place_order.php", {order_type:type}, function(res){
+        alert("Order placed!");
+        location.reload();
+    });
+});
+
+// INITIAL LOAD
+loadCart();
+</script>
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+⚠️ UPDATE place_order.php FOR AJAX
+
+Replace:
+$order_type = $_POST['order_type'];
+Add at top:
+
+session_start();
+
+And remove redirect, replace with:
+
+echo "success";
+
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+🔗 5. TRIGGER ETIMS AFTER PAYMENT
+
+This is the correct place to call eTIMS:
+
+✔ In:
+cash_pay.php
+callback.php (M-Pesa success)
+✏️ Update cash_pay.php
+
+Add at the end:
+
+require '../etims/send_invoice.php';
+sendToEtims($order_id);
+
+✏️ Update callback.php
+
+Inside success block:
+
+require '../etims/send_invoice.php';
+sendToEtims($pay['order_id']);
+
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+🧾 6. SHOW ETIMS DATA ON RECEIPT
+➤ Update receipt.php
+
+Add:
+
+<p>eTIMS Invoice: <?= $order['etims_invoice_no'] ?></p>
+
+<?php if($order['etims_qr']): ?>
+<img src="<?= $order['etims_qr'] ?>" width="100">
+<?php endif; ?>
+
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+🔄 7. RETRY FAILED ETIMS
+
+Create retry button:
+<a href="../etims/retry.php?order_id=<?= $order['id'] ?>">Retry eTIMS</a>
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+⚠️ CRITICAL REALITY (VERY IMPORTANT)
+
+You CANNOT just run this immediately.
+
+To use eTIMS you MUST:
+
+🔴 1. Register with KRA
+Get:
+Device Serial Number
+API credentials
+PIN linked to system
+🔴 2. Use Approved Environment
+
+KRA requires:
+
+Whitelisted IP
+Secure HTTPS server (no localhost)
+🔴 3. Invoice Format Compliance
+
+You must include:
+
+Tax breakdown (VAT)
+Item codes
+Units of measure
+
+👉 My structure is simplified—you will adjust based on KRA docs.
+
+🔥 FINAL FLOW (WITH ETIMS)
+Order created
+Payment made
+System sends invoice to KRA
+KRA returns:
+Invoice number
+QR code
+Stored in DB
+Printed on receipt
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+🧠 SMART IMPROVEMENTS (HIGHLY RECOMMENDED)
+
+To make it enterprise-level:
+
+✔ Queue system
+Don’t send eTIMS instantly
+Queue it (cron job)
+✔ Logging
+Save all API responses
+✔ Offline mode
+If eTIMS fails → retry later
+🏁 HONEST NOTE
+
+At this point, your system is now:
+
+✔ POS
+✔ Inventory system
+✔ Payment system
+✔ M-Pesa integrated
+✔ KRA compliant (structure-wise)
+
+That’s commercial-grade software.
+
+🚀 NEXT LEVEL OPTIONS
+
+If you want to go deeper:
+
+👉 “
+Make eTIMS fully compliant (VAT, tax codes)”
+👉 “
+Add invoice PDF download”
+👉 “
+Deploy to live server with domain + SSL”
+👉 “
+Convert to SaaS (multi-restaurant system)”
+
+Tell me your next move.
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+NOTE:MAKE/CREATE/CODE/DEVELOP BIGGER POS (POS2/BIG_POS)
+
+🧠 NEXT LEVEL (RECOMMENDED UPGRADES)
+If you want this to feel like Glovo / Uber Eats / modern POS, next we can add:
+
+🔍 Product search (instant filter)
+📱 Touch-friendly UI (tablet POS)
+🧾 Thermal printer formatting
+📷 Barcode scanner support
+📊 Live dashboard updates (no refresh)
+🚀 NEXT MOVE
+
+If you want to push it further, say:
+
+👉 “
+Upgrade UI to AdminLTE full system” (full professional dashboard)
+👉 “
+Add product search + barcode”
+👉 “
+Make Flutter mobile app”
+👉 “
+Deploy live with domain + SSL + M-Pesa live”
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
